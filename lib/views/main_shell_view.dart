@@ -181,7 +181,7 @@ class _MainShellViewState extends State<MainShellView> {
         builder: (context, _) => AppBottomNav(
           currentIndex: _currentIndex,
           unreadNotificationCount:
-              _webviewController.isLoggedIn == false ? 0 : _notificationsController.unreadCount,
+              _webviewController.isLoggedIn == false ? 0 : _notificationsController.badgeCount,
           onTap: (index) {
             setState(() => _currentIndex = index);
             if (index == 1) _refreshNotificationsIfSignedIn();

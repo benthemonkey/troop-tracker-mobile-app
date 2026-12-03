@@ -8,6 +8,7 @@ import 'package:tt_mobile_app/config/app_config.dart';
 import 'package:tt_mobile_app/controllers/notifications_controller.dart';
 import 'package:tt_mobile_app/controllers/webview_controller.dart';
 import 'package:tt_mobile_app/models/push_notification.dart';
+import 'package:tt_mobile_app/models/troop_to_confirm.dart';
 import 'package:tt_mobile_app/views/main_shell_view.dart';
 import 'package:tt_mobile_app/views/notifications_view.dart';
 import 'package:tt_mobile_app/views/settings_view.dart';
@@ -131,6 +132,22 @@ void main() {
     expect(find.text('Troop posted'), findsOneWidget);
     expect(
       find.descendant(of: find.byType(NavigationBar), matching: find.text('1')),
+      findsWidgets,
+    );
+  });
+
+  testWidgets('the badge counts troops waiting for "did you make it?"', (tester) async {
+    api.troopsToConfirm = [
+      const TroopToConfirm(id: 10, eventName: 'Holiday Parade', shiftTime: '9 AM', url: '/e/10'),
+    ];
+    await pumpShell(tester);
+    await finishPage(tester, signedIn: true);
+
+    await openTab(tester, 'Notifications');
+
+    expect(find.text('Holiday Parade'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(NavigationBar), matching: find.text('2')),
       findsWidgets,
     );
   });
