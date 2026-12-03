@@ -6,6 +6,7 @@ import '../config/app_config.dart';
 import '../controllers/notifications_controller.dart';
 import '../controllers/webview_controller.dart';
 import '../models/push_notification.dart';
+import '../models/troop_to_confirm.dart';
 
 class NotificationsView extends StatefulWidget {
   final NotificationsController controller;
@@ -41,42 +42,151 @@ class _NotificationsViewState extends State<NotificationsView> {
 
         final ctrl = widget.controller;
 
-        if (ctrl.isLoading && ctrl.notifications.isEmpty) {
+        if (ctrl.isLoading && ctrl.isEmpty) {
           return const Center(child: CircularProgressIndicator());
         }
 
-        if (ctrl.notifications.isEmpty) {
+        if (ctrl.isEmpty) {
           return _EmptyState(onRefresh: ctrl.refresh);
         }
 
+        final notifications = ctrl.notifications;
         return RefreshIndicator(
           onRefresh: ctrl.refresh,
-          child: Column(
+          child: ListView(
             children: [
-              _Toolbar(onClear: ctrl.clearAll),
-              Expanded(
-                child: ListView.separated(
-                  itemCount: ctrl.notifications.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1, indent: 16, endIndent: 16),
-                  itemBuilder: (context, index) {
-                    final notification = ctrl.notifications[index];
-                    return _NotificationTile(
-                      notification: notification,
-                      onTap: () async {
-                        await ctrl.markRead(notification);
-                        unawaited(
-                          widget.webviewController.load(AppConfig.urlFor(notification.url)),
-                        );
-                        widget.onNavigateToTracker();
-                      },
-                    );
+              if (ctrl.troopsToConfirm.isNotEmpty) ...[
+                const _SectionHeader('Did you make it?'),
+                for (final troop in ctrl.troopsToConfirm)
+                  _TroopToConfirmTile(
+                    key: ValueKey(troop.id),
+                    troop: troop,
+                    onOpen: () => _open(troop.url),
+                    onAnswer: (attended) => _answer(troop, attended: attended),
+                  ),
+                const Divider(height: 1),
+              ],
+              if (notifications.isNotEmpty) _Toolbar(onClear: ctrl.clearAll),
+              for (final (index, notification) in notifications.indexed) ...[
+                if (index > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+                _NotificationTile(
+                  notification: notification,
+                  onTap: () async {
+                    await ctrl.markRead(notification);
+                    _open(notification.url);
                   },
                 ),
-              ),
+              ],
             ],
           ),
         );
       },
+    );
+  }
+
+  void _open(String url) {
+    unawaited(widget.webviewController.load(AppConfig.urlFor(url)));
+    widget.onNavigateToTracker();
+  }
+
+  Future<void> _answer(TroopToConfirm troop, {required bool attended}) async {
+    final answer = await widget.controller.confirmAttendance(troop, attended: attended);
+    if (!mounted) return;
+
+    final clubChoiceUrl = answer?.clubChoiceUrl;
+    if (clubChoiceUrl != null) {
+      _open(clubChoiceUrl);
+      return;
+    }
+
+    final message = answer?.message ?? _sendFailedMessage;
+    if (message.isEmpty) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  static const String _sendFailedMessage =
+      "Your answer wasn't sent. Check your connection and try again.";
+}
+
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  const _SectionHeader(this.title);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+    );
+  }
+}
+
+/// A troop waiting for "did you make it?", with the two answers. The buttons
+/// are disabled while an answer is being sent.
+class _TroopToConfirmTile extends StatefulWidget {
+  final TroopToConfirm troop;
+  final VoidCallback onOpen;
+  final Future<void> Function(bool attended) onAnswer;
+
+  const _TroopToConfirmTile({
+    super.key,
+    required this.troop,
+    required this.onOpen,
+    required this.onAnswer,
+  });
+
+  @override
+  State<_TroopToConfirmTile> createState() => _TroopToConfirmTileState();
+}
+
+class _TroopToConfirmTileState extends State<_TroopToConfirmTile> {
+  bool _sending = false;
+
+  Future<void> _send(bool attended) async {
+    setState(() => _sending = true);
+    try {
+      await widget.onAnswer(attended);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        children: [
+          ListTile(
+            leading:
+                Icon(Icons.event_available_rounded, color: Theme.of(context).colorScheme.primary),
+            title:
+                Text(widget.troop.eventName, style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text(widget.troop.shiftTime),
+            onTap: widget.onOpen,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _sending ? null : () => _send(true),
+                    child: const Text('Made It'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _sending ? null : () => _send(false),
+                    child: const Text('Missed It'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

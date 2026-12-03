@@ -18,7 +18,7 @@ Requires a running instance of Troop Tracker — no XenForo installation needed.
 - Full Troop Tracker web app loaded in an embedded WebView
 - Push notifications via Firebase Cloud Messaging
 - Deep-link routing into specific troop pages from notifications
-- Native notification inbox with an unread badge on the app icon
+- Native notification inbox with an unread badge on the app icon, and "did you make it?" answered right in the inbox
 - Sign-in sessions kept by the WebView's cookies
 
 ---

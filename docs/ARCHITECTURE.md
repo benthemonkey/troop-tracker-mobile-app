@@ -61,6 +61,7 @@ Plain Dart classes with no Flutter or service dependencies.
 | File | Purpose |
 |------|---------|
 | `push_notification.dart` | One inbox entry from `GET /api/push-notifications` |
+| `troop_to_confirm.dart` | A troop waiting for "did you make it?" (`GET /api/push-notifications/troops-to-confirm`), and the tracker's reply to an answer |
 
 ### Services (`lib/services/`)
 
@@ -70,7 +71,7 @@ there is no state to inject; instances with constructor parameters where tests n
 | File | Purpose |
 |------|---------|
 | `push_notification_service.dart` | FCM permission, token, and routing a tapped notification to its page |
-| `notification_api_service.dart` | The tracker's inbox API, authenticated by the device's FCM token |
+| `notification_api_service.dart` | The tracker's inbox API, including "did you make it?" troops and answers, authenticated by the device's FCM token |
 | `webview_service.dart` | Decides whether a URL stays in the WebView |
 | `url_launcher_service.dart` | Opens a URL in the system browser |
 | `permission_service.dart` | Camera and photo permissions for uploads |
@@ -80,7 +81,7 @@ there is no state to inject; instances with constructor parameters where tests n
 | File | Purpose |
 |------|---------|
 | `webview_controller.dart` | Owns the WebView: loading/error state, sign-in state, FCM token injection, link routing |
-| `notifications_controller.dart` | The inbox: refresh, mark read, clear; keeps the icon badge in step |
+| `notifications_controller.dart` | The inbox: refresh, mark read, clear, answer "did you make it?"; keeps the icon badge in step (unread + troops to confirm) |
 | `settings_controller.dart` | App version and "Open in Browser" for the Settings tab |
 | `splash_controller.dart` | The minimum splash time |
 
@@ -91,7 +92,7 @@ there is no state to inject; instances with constructor parameters where tests n
 | `views/splash_view.dart` | The Flutter splash that follows the native one |
 | `views/main_shell_view.dart` | App bar, bottom navigation, Android back handling |
 | `views/tracker_view.dart` | The WebView, with pull to refresh; swaps to `ErrorView` on failure |
-| `views/notifications_view.dart` | The inbox, or a sign-in prompt when signed out |
+| `views/notifications_view.dart` | The inbox, with troops waiting for "did you make it?" pinned on top (Made It / Missed It), or a sign-in prompt when signed out |
 | `views/settings_view.dart` | Version, Clear Cache, Open in Browser |
 | `views/error_view.dart` | Full-screen load error with Retry |
 | `widgets/app_bottom_nav.dart` | Bottom navigation with the unread badge |

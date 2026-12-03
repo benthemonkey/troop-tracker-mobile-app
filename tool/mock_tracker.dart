@@ -3,14 +3,16 @@
 //   dart run tool/mock_tracker.dart [port]     (default port 8080)
 //
 // It serves pages that report the sign-in state the way the real tracker does
-// (window.__authState), the push notification inbox API, and /__test/ routes
-// the tests use to sign in, reset, and see which requests the app made.
+// (window.__authState), the push notification inbox API (with "did you make
+// it?" troops), and /__test/ routes the tests use to sign in, reset, add a
+// troop to confirm, and see which requests the app made.
 import 'dart:convert';
 import 'dart:io';
 
 final _requests = <String>[];
 var _signedIn = false;
 var _inbox = _freshInbox();
+final _troopsToConfirm = <Map<String, Object?>>[];
 
 Future<void> main(List<String> args) async {
   final port = args.isNotEmpty ? int.parse(args.first) : 8080;
@@ -35,7 +37,17 @@ Future<void> _handle(HttpRequest request) async {
   if (path == '/__test/reset' && method == 'POST') {
     _signedIn = false;
     _inbox = _freshInbox();
+    _troopsToConfirm.clear();
     _requests.clear();
+    return _send(response, 204);
+  }
+  if (path == '/__test/troop-to-confirm' && method == 'POST') {
+    _troopsToConfirm.add({
+      'id': 7,
+      'event_name': 'Holiday Parade',
+      'shift_time': '9:00 AM - 1:00 PM',
+      'url': '/events/details/42#shift-7',
+    });
     return _send(response, 204);
   }
   if (path == '/__test/reset-requests' && method == 'POST') {
@@ -59,6 +71,17 @@ Future<void> _handle(HttpRequest request) async {
       notification['read_at'] = DateTime.now().toUtc().toIso8601String();
     }
     return _send(response, 204);
+  }
+  if (path == '/api/push-notifications/troops-to-confirm') {
+    if (!_signedIn) return _send(response, 401);
+    return _sendJson(response, _troopsToConfirm);
+  }
+  final confirm = RegExp(r'^/api/push-notifications/troops-to-confirm/(\d+)$').firstMatch(path);
+  if (confirm != null && method == 'POST') {
+    final id = int.parse(confirm.group(1)!);
+    if (!_troopsToConfirm.any((t) => t['id'] == id)) return _send(response, 403);
+    _troopsToConfirm.removeWhere((t) => t['id'] == id);
+    return _sendJson(response, {'outcome': 'recorded', 'message': 'Troop recorded', 'url': null});
   }
   return _sendPage(response, path);
 }

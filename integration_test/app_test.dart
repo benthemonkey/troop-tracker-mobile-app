@@ -62,6 +62,20 @@ void main() {
     await _waitFor(tester, find.text('No notifications yet'));
   });
 
+  testWidgets('a signed-in trooper answers "did you make it?" from the inbox', (tester) async {
+    await _tracker('POST', '/__test/troop-to-confirm');
+    await _openApp(tester);
+    await _signIn(tester);
+
+    await _openTab(tester, 'Notifications');
+    await _waitFor(tester, find.text('Holiday Parade'));
+
+    await tester.tap(find.text('Made It'));
+    await _waitForRequest(tester, 'POST /api/push-notifications/troops-to-confirm/7');
+    await _waitFor(tester, find.text('Troop recorded'));
+    expect(find.text('Holiday Parade'), findsNothing);
+  });
+
   testWidgets('Settings shows the version and clears the cache', (tester) async {
     await _openApp(tester);
 
