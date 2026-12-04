@@ -8,6 +8,10 @@ class PushNotification {
   final DateTime? readAt;
   final DateTime createdAt;
 
+  /// A "did you make it?" reminder. The inbox lists its troop with the answer
+  /// buttons instead (see TroopToConfirm).
+  final bool isAttendanceReminder;
+
   const PushNotification({
     required this.id,
     required this.title,
@@ -15,6 +19,7 @@ class PushNotification {
     required this.url,
     required this.readAt,
     required this.createdAt,
+    this.isAttendanceReminder = false,
   });
 
   bool get isUnread => readAt == null;
@@ -28,6 +33,7 @@ class PushNotification {
       url: json['url'] as String,
       readAt: readAt != null ? DateTime.parse(readAt) : null,
       createdAt: DateTime.parse(json['created_at'] as String),
+      isAttendanceReminder: json['is_attendance_reminder'] as bool? ?? false,
     );
   }
 
@@ -39,6 +45,7 @@ class PushNotification {
       url: url,
       readAt: readAt ?? this.readAt,
       createdAt: createdAt,
+      isAttendanceReminder: isAttendanceReminder,
     );
   }
 }

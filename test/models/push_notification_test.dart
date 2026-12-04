@@ -43,6 +43,15 @@ void main() {
     expect(subject.createdAt, DateTime.utc(2026, 11, 1, 10));
   });
 
+  test('fromJson reads the attendance reminder flag, false when missing', () {
+    expect(PushNotification.fromJson(json).isAttendanceReminder, isFalse);
+
+    final reminder = PushNotification.fromJson({...json, 'is_attendance_reminder': true});
+
+    expect(reminder.isAttendanceReminder, isTrue);
+    expect(reminder.copyWith(readAt: DateTime.utc(2026, 11, 3)).isAttendanceReminder, isTrue);
+  });
+
   test('copyWith without a value keeps the read time', () {
     final read = PushNotification.fromJson({...json, 'read_at': '2026-11-02T08:30:00Z'});
 

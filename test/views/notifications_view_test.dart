@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tt_mobile_app/controllers/notifications_controller.dart';
 import 'package:tt_mobile_app/controllers/webview_controller.dart';
 import 'package:tt_mobile_app/models/push_notification.dart';
+import 'package:tt_mobile_app/models/troop_to_confirm.dart';
 import 'package:tt_mobile_app/views/notifications_view.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
@@ -160,6 +161,125 @@ void main() {
     expect(find.text('No notifications yet'), findsOneWidget);
   });
 
+  group('did you make it?', () {
+    setUp(() {
+      api.troopsToConfirm = [
+        troop(10, eventName: 'Holiday Parade'),
+        troop(11, eventName: 'Comic Con'),
+      ];
+      api.inbox = [
+        notification('r', title: 'Did you make it?', reminder: true),
+        notification('1', title: 'Troop posted'),
+      ];
+    });
+
+    testWidgets('pins the troops with their answers above the inbox', (tester) async {
+      await pumpView(tester);
+
+      expect(find.text('Holiday Parade'), findsOneWidget);
+      expect(find.text('Comic Con'), findsOneWidget);
+      expect(find.text('Made It'), findsNWidgets(2));
+      expect(find.text('Missed It'), findsNWidgets(2));
+      expect(find.text('Troop posted'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Comic Con')).dy,
+        lessThan(tester.getTopLeft(find.text('Troop posted')).dy),
+      );
+      // the reminder's troop is listed with its answers instead
+      expect(find.text('Did you make it?'), findsOneWidget);
+      expect(find.text('Body r'), findsNothing);
+    });
+
+    testWidgets('Made It sends the answer, drops the troop and shows the message', (tester) async {
+      api.answer = const AttendanceAnswer(message: 'The Empire salutes you.');
+      await pumpView(tester);
+
+      await tester.tap(find.text('Made It').first);
+      await tester.pump();
+
+      expect(api.answers, [(10, true)]);
+      expect(find.text('Holiday Parade'), findsNothing);
+      expect(find.text('Comic Con'), findsOneWidget);
+      expect(find.text('The Empire salutes you.'), findsOneWidget);
+      expect(trackerVisits, 0);
+    });
+
+    testWidgets('Missed It sends the other answer', (tester) async {
+      await pumpView(tester);
+
+      await tester.tap(find.text('Missed It').last);
+      await tester.pump();
+
+      expect(api.answers, [(11, false)]);
+      expect(find.text('Comic Con'), findsNothing);
+    });
+
+    testWidgets('the buttons wait while an answer is being sent', (tester) async {
+      final gate = api.answerGate = Completer<void>();
+      await pumpView(tester);
+
+      await tester.tap(find.text('Made It').first);
+      await tester.pump();
+      await tester.tap(find.text('Missed It').first);
+      await tester.pump();
+
+      expect(api.answers, [(10, true)]);
+
+      gate.complete();
+      await tester.pump();
+    });
+
+    testWidgets('an answer that was not sent keeps the troop and says so', (tester) async {
+      api.answer = null;
+      await pumpView(tester);
+
+      await tester.tap(find.text('Made It').first);
+      await tester.pump();
+
+      expect(find.text('Holiday Parade'), findsOneWidget);
+      expect(find.textContaining("Your answer wasn't sent"), findsOneWidget);
+
+      // and the buttons work again
+      api.answer = const AttendanceAnswer(message: 'Logged');
+      await tester.tap(find.text('Made It').first);
+      await tester.pump();
+      expect(api.answers, hasLength(2));
+    });
+
+    testWidgets('a club to choose opens the club choice page', (tester) async {
+      api.answer = const AttendanceAnswer(message: '', clubChoiceUrl: '/events/complete/10/x');
+      await pumpView(tester);
+
+      await tester.tap(find.text('Made It').first);
+      await tester.pump();
+
+      expect(
+          platform.controller.loadedUrls.last, 'https://tracker.example.org/events/complete/10/x');
+      expect(trackerVisits, 1);
+      expect(find.text('Holiday Parade'), findsOneWidget);
+    });
+
+    testWidgets('tapping a troop opens its event', (tester) async {
+      await pumpView(tester);
+
+      await tester.tap(find.text('Holiday Parade'));
+      await tester.pump();
+
+      expect(platform.controller.loadedUrls.last, 'https://tracker.example.org/events/details/10');
+      expect(trackerVisits, 1);
+      expect(api.answers, isEmpty);
+    });
+
+    testWidgets('troops alone are not an empty inbox, and Clear all is hidden', (tester) async {
+      api.inbox = [];
+      await pumpView(tester);
+
+      expect(find.text('Holiday Parade'), findsOneWidget);
+      expect(find.text('No notifications yet'), findsNothing);
+      expect(find.text('Clear all'), findsNothing);
+    });
+  });
+
   testWidgets('pull to refresh reloads the inbox', (tester) async {
     api.inbox = [notification('1')];
     await pumpView(tester);
@@ -176,6 +296,7 @@ PushNotification notification(
   String? url,
   DateTime? createdAt,
   DateTime? readAt,
+  bool reminder = false,
 }) =>
     PushNotification(
       id: id,
@@ -184,4 +305,12 @@ PushNotification notification(
       url: url ?? '/events/$id',
       readAt: readAt,
       createdAt: createdAt ?? DateTime.now(),
+      isAttendanceReminder: reminder,
+    );
+
+TroopToConfirm troop(int id, {String? eventName}) => TroopToConfirm(
+      id: id,
+      eventName: eventName ?? 'Event $id',
+      shiftTime: '9:00 AM – 1:00 PM',
+      url: '/events/details/$id',
     );
