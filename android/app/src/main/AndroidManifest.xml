@@ -10,6 +10,11 @@
          through the system pickers (FileChooserService), which need no storage permission. -->
     <uses-permission android:name="android.permission.CAMERA"/>
 
+    <!-- Location for a tracker page that asks where the member is (Near me on the events list),
+         answered in GeolocationService. Members may grant only their approximate location. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+
     <application
         android:label="MWG Tracker"
         android:name="${applicationName}"

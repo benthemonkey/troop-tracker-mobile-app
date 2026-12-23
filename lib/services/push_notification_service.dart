@@ -47,8 +47,8 @@ abstract final class PushNotificationService {
 
     await fcm.setForegroundNotificationPresentationOptions(alert: true, badge: true, sound: true);
 
-    // getToken/onTokenRefresh are deprecated for register()/onRegistered, but those return a
-    // Firebase Installation ID for direct send. The tracker stores and sends to FCM tokens.
+    // getToken and onTokenRefresh are deprecated in favour of register() and
+    // onRegistered; they still work, and switching is a separate change.
     try {
       // ignore: deprecated_member_use
       _setToken(await fcm.getToken());

@@ -1,7 +1,7 @@
 import 'package:permission_handler/permission_handler.dart';
 
-/// Handles runtime permission requests for camera and photo library access.
-/// These permissions are required when the user uploads a file via the WebView.
+/// Handles runtime permission requests: the camera and photo library for uploads from the
+/// WebView, and the device's location for a tracker page that asks where the member is.
 abstract final class PermissionService {
   /// Requests camera permission. Returns true if granted.
   static Future<bool> requestCamera() async {
@@ -14,6 +14,13 @@ abstract final class PermissionService {
   /// READ_EXTERNAL_STORAGE. permission_handler handles the difference.
   static Future<bool> requestPhotos() async {
     final status = await Permission.photos.request();
+    return status.isGranted;
+  }
+
+  /// Requests the device's location while the app is open. Returns true if granted, precise or
+  /// approximate.
+  static Future<bool> requestLocation() async {
+    final status = await Permission.locationWhenInUse.request();
     return status.isGranted;
   }
 

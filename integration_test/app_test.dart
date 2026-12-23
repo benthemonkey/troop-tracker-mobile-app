@@ -24,6 +24,13 @@ void main() {
     await _waitForRequest(tester, 'GET /');
   });
 
+  testWidgets('tracker pages can reach the share sheet', (tester) async {
+    await _openApp(tester);
+
+    await _waitForRequest(tester, 'GET /share-channel');
+    await _waitForRequest(tester, 'GET /share-video-channel');
+  });
+
   testWidgets('asks a signed-out trooper to sign in for notifications', (tester) async {
     await _openApp(tester);
 

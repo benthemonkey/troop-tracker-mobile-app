@@ -74,7 +74,8 @@ there is no state to inject; instances with constructor parameters where tests n
 | `notification_api_service.dart` | The tracker's inbox API, including "did you make it?" troops and answers, authenticated by the device's FCM token |
 | `webview_service.dart` | Decides whether a URL stays in the WebView |
 | `url_launcher_service.dart` | Opens a URL in the system browser |
-| `permission_service.dart` | Camera and photo permissions for uploads |
+| `permission_service.dart` | Camera and photo permissions for uploads, and location for Near me |
+| `geolocation_service.dart` | Answers a tracker page's location request in the Android WebView (iOS's WKWebView asks itself) |
 
 ### Controllers (`lib/controllers/`)
 
@@ -107,6 +108,7 @@ there is no state to inject; instances with constructor parameters where tests n
 |-----------|-----------|
 | Web → app: sign-in state | The page sets `window.__authState = true/false`; the app reads it after every page load |
 | App → web: FCM token | The app sets `window.__fcmToken` and calls `window.__onFcmTokenReady(token)`; the web app registers the device for the signed-in trooper |
+| Web → app: share an image or video | The page posts `{"image": "data:image/png;base64,...", "filename", "title"}` (or `{"video": "data:video/mp4;base64,...", ...}`) to `window.TroopTrackerShare.postMessage(...)`; the app opens the share sheet (only for the tracker's own pages). App versions that take videos also expose the channel as `window.TroopTrackerShareVideo`, so pages know. The Wrapped story's "Share to your story" and "Save as video" use it |
 | App → tracker API | `/api/push-notifications` with an `FCM-Token` header |
 | Notification tap | The push's `url` data opens that page in the WebView |
 | OAuth pop-ups | `window.open` is redirected into the same WebView so the session cookie survives |
