@@ -52,6 +52,17 @@ void main() {
     expect(await PermissionService.requestPhotos(), isFalse);
   });
 
+  test('requestLocation asks for the location while the app is open and reports a grant', () async {
+    expect(await PermissionService.requestLocation(), isTrue);
+    expect(permissions.requested, [Permission.locationWhenInUse]);
+  });
+
+  test('requestLocation reports a denial', () async {
+    permissions.status = PermissionStatus.denied;
+
+    expect(await PermissionService.requestLocation(), isFalse);
+  });
+
   test('openSettings opens the app settings', () async {
     await PermissionService.openSettings();
 
