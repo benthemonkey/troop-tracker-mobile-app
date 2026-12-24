@@ -288,6 +288,37 @@ void main() {
 
     expect(api.fetches, 2);
   });
+
+  group('screen width', () {
+    Future<void> pumpAt(WidgetTester tester, Size logicalSize) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = logicalSize;
+      addTearDown(tester.view.reset);
+      api.inbox = [notification('1', title: 'Troop posted')];
+      api.troopsToConfirm = [troop(10, eventName: 'Holiday Parade')];
+      await pumpView(tester);
+    }
+
+    testWidgets('keeps the inbox in a centered column on a tablet', (tester) async {
+      await pumpAt(tester, const Size(1032, 1376));
+
+      final made = tester.getRect(find.widgetWithText(FilledButton, 'Made It'));
+      final missed = tester.getRect(find.widgetWithText(OutlinedButton, 'Missed It'));
+      final tile = tester.getRect(find.widgetWithText(ListTile, 'Troop posted'));
+      final column = made.expandToInclude(missed).expandToInclude(tile);
+
+      expect(column.width, lessThanOrEqualTo(640));
+      expect(column.center.dx, closeTo(1032 / 2, 1));
+    });
+
+    testWidgets('uses the whole width on a phone', (tester) async {
+      await pumpAt(tester, const Size(390, 844));
+
+      final tile = tester.getRect(find.widgetWithText(ListTile, 'Troop posted'));
+
+      expect(tile.width, 390);
+    });
+  });
 }
 
 PushNotification notification(

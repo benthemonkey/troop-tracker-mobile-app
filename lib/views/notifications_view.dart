@@ -51,33 +51,39 @@ class _NotificationsViewState extends State<NotificationsView> {
         }
 
         final notifications = ctrl.notifications;
-        return RefreshIndicator(
-          onRefresh: ctrl.refresh,
-          child: ListView(
-            children: [
-              if (ctrl.troopsToConfirm.isNotEmpty) ...[
-                const _SectionHeader('Did you make it?'),
-                for (final troop in ctrl.troopsToConfirm)
-                  _TroopToConfirmTile(
-                    key: ValueKey(troop.id),
-                    troop: troop,
-                    onOpen: () => _open(troop.url),
-                    onAnswer: (attended) => _answer(troop, attended: attended),
-                  ),
-                const Divider(height: 1),
-              ],
-              if (notifications.isNotEmpty) _Toolbar(onClear: ctrl.clearAll),
-              for (final (index, notification) in notifications.indexed) ...[
-                if (index > 0) const Divider(height: 1, indent: 16, endIndent: 16),
-                _NotificationTile(
-                  notification: notification,
-                  onTap: () async {
-                    await ctrl.markRead(notification);
-                    _open(notification.url);
-                  },
-                ),
-              ],
-            ],
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+            child: RefreshIndicator(
+              onRefresh: ctrl.refresh,
+              child: ListView(
+                children: [
+                  if (ctrl.troopsToConfirm.isNotEmpty) ...[
+                    const _SectionHeader('Did you make it?'),
+                    for (final troop in ctrl.troopsToConfirm)
+                      _TroopToConfirmTile(
+                        key: ValueKey(troop.id),
+                        troop: troop,
+                        onOpen: () => _open(troop.url),
+                        onAnswer: (attended) => _answer(troop, attended: attended),
+                      ),
+                    const Divider(height: 1),
+                  ],
+                  if (notifications.isNotEmpty) _Toolbar(onClear: ctrl.clearAll),
+                  for (final (index, notification) in notifications.indexed) ...[
+                    if (index > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+                    _NotificationTile(
+                      notification: notification,
+                      onTap: () async {
+                        await ctrl.markRead(notification);
+                        _open(notification.url);
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         );
       },
@@ -103,6 +109,9 @@ class _NotificationsViewState extends State<NotificationsView> {
     if (message.isEmpty) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
+
+  /// On a tablet the list stays a readable column instead of stretching across the screen.
+  static const double _maxContentWidth = 640;
 
   static const String _sendFailedMessage =
       "Your answer wasn't sent. Check your connection and try again.";
