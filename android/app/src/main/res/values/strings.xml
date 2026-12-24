@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shown when a tracker page's download starts and when a page's own file is saved
+         (MainActivity). -->
+    <string name="download_started">Downloading %1$s…</string>
+    <string name="download_saved">Saved %1$s to Downloads</string>
+</resources>
