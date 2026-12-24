@@ -71,7 +71,8 @@ HTTP) against `tool/mock_tracker.dart`, a small stand-in tracker that:
 
 - serves pages that set `window.__authState` like the real tracker,
 - serves the `/api/push-notifications` inbox API, with its "did you make it?" troops (signed-in only), and
-- offers `/__test/sign-in`, `/__test/reset`, `/__test/troop-to-confirm`, `/__test/reset-requests` and `/__test/requests`,
+- serves `/calendar.ics` as a signed-in attachment, like the tracker's "Add to calendar",
+- offers `/__test/sign-in`, `/__test/reset`, `/__test/troop-to-confirm`, `/__test/auto-download` (the next page starts that download), `/__test/reset-requests` and `/__test/requests`,
   so tests can sign in and check which requests the app made.
 
 ### Running them locally

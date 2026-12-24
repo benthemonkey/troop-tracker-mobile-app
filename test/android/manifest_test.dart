@@ -15,4 +15,10 @@ void main() {
   test('asks for no background location', () {
     expect(manifest, isNot(contains('ACCESS_BACKGROUND_LOCATION')));
   });
+
+  test('saves downloads without a storage permission', () {
+    // MainActivity uses the download manager and MediaStore, which need none from Android 10.
+    expect(manifest, isNot(contains('WRITE_EXTERNAL_STORAGE')));
+    expect(manifest, isNot(contains('READ_EXTERNAL_STORAGE')));
+  });
 }

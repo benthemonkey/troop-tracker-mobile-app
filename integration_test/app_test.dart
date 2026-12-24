@@ -31,6 +31,20 @@ void main() {
     await _waitForRequest(tester, 'GET /share-video-channel');
   });
 
+  testWidgets('a tracker download goes to the download manager, signed in', (tester) async {
+    await _tracker('POST', '/__test/auto-download');
+    await _openApp(tester);
+
+    await _waitForRequest(tester, 'DOWNLOAD MANAGER WITH COOKIE /calendar.ics');
+    // webview_flutter's own listener loaded the download again each time it started, in a loop.
+    // Now it's fetched twice: by the WebView, then by the download manager.
+    for (var i = 0; i < 12; i++) {
+      await _settle(tester);
+    }
+    final requests = jsonDecode((await _tracker('GET', '/__test/requests')).body) as List<dynamic>;
+    expect(requests.where((r) => r == 'GET /calendar.ics'), hasLength(2));
+  });
+
   testWidgets('asks a signed-out trooper to sign in for notifications', (tester) async {
     await _openApp(tester);
 

@@ -5,12 +5,13 @@
 // It serves pages that report the sign-in state the way the real tracker does
 // (window.__authState), the push notification inbox API (with "did you make
 // it?" troops), and /__test/ routes the tests use to sign in, reset, add a
-// troop to confirm, and see which requests the app made.
+// troop to confirm, start a download, and see which requests the app made.
 import 'dart:convert';
 import 'dart:io';
 
 final _requests = <String>[];
 var _signedIn = false;
+var _autoDownload = false;
 var _inbox = _freshInbox();
 final _troopsToConfirm = <Map<String, Object?>>[];
 
@@ -36,6 +37,7 @@ Future<void> _handle(HttpRequest request) async {
   }
   if (path == '/__test/reset' && method == 'POST') {
     _signedIn = false;
+    _autoDownload = false;
     _inbox = _freshInbox();
     _troopsToConfirm.clear();
     _requests.clear();
@@ -49,6 +51,25 @@ Future<void> _handle(HttpRequest request) async {
       'url': '/events/details/42#shift-7',
     });
     return _send(response, 204);
+  }
+  if (path == '/__test/auto-download' && method == 'POST') {
+    _autoDownload = true;
+    return _send(response, 204);
+  }
+  if (path == '/calendar.ics') {
+    // Like the tracker's "Add to calendar": a signed-in download, as an attachment. The WebView
+    // fetches it first (a navigation, so it sends Upgrade-Insecure-Requests), then hands it to
+    // the app; a fetch without that header is Android's download manager.
+    final cookies = request.headers[HttpHeaders.cookieHeader]?.join(';') ?? '';
+    final fromWebView = request.headers.value('upgrade-insecure-requests') != null;
+    if (!fromWebView && cookies.contains('tt_mock_session=1')) {
+      _requests.add('DOWNLOAD MANAGER WITH COOKIE $path');
+    }
+    response.headers.contentType = ContentType('text', 'calendar', charset: 'utf-8');
+    response.headers.set('content-disposition', 'attachment; filename="holiday-parade.ics"');
+    response.write('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n');
+    await response.close();
+    return;
   }
   if (path == '/__test/reset-requests' && method == 'POST') {
     _requests.clear();
@@ -88,11 +109,21 @@ Future<void> _handle(HttpRequest request) async {
 
 Future<void> _sendPage(HttpResponse response, String path) async {
   response.headers.contentType = ContentType.html;
+  // A session cookie, so tests can see that a download carries the WebView's cookies.
+  response.headers.add(HttpHeaders.setCookieHeader, 'tt_mock_session=1; Path=/');
+  // Once: the next page load must not start it again.
+  final download = _autoDownload
+      ? '<a id="download" href="/calendar.ics">Add to calendar</a>'
+          '<script>setTimeout(function () { document.getElementById("download").click(); }, 500);'
+          '</script>'
+      : '';
+  _autoDownload = false;
   response.write('''<!doctype html>
 <html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body>
 <h1>Mock Troop Tracker</h1>
 <p>Page: $path</p>
+$download
 <script>window.__authState = $_signedIn;</script>
 <script>
   // Tells the tests the app's share channel is on the page, as the tracker checks for it.

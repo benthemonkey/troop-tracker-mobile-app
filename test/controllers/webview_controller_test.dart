@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tt_mobile_app/config/app_config.dart';
 import 'package:tt_mobile_app/controllers/webview_controller.dart';
+import 'package:tt_mobile_app/services/download_service.dart';
 import 'package:tt_mobile_app/services/push_notification_service.dart';
 import 'package:tt_mobile_app/services/share_service.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
@@ -69,6 +70,50 @@ void main() {
       await pumpEventQueue();
 
       expect(shared, isEmpty);
+    });
+  });
+
+  group('downloads', () {
+    late _RecordingDownloadService downloads;
+
+    setUp(() {
+      subject.dispose();
+      downloads = _RecordingDownloadService();
+      subject = WebviewController(downloads: downloads);
+      subject.initialize();
+    });
+
+    test('takes over the WebView\'s downloads once its navigation delegate is set', () async {
+      await pumpEventQueue();
+
+      expect(downloads.attachedTo, same(webView()));
+      expect(downloads.delegateWasSet, isTrue);
+    });
+
+    test('lets the download service run its script in the page', () async {
+      await pumpEventQueue();
+
+      await downloads.runJavaScript!('readTheBlob()');
+
+      expect(webView().scripts, contains('readTheBlob()'));
+    });
+
+    test('a tracker page can hand over the file of its download', () async {
+      webView().currentPageUrl = '${testTrackerUrl}plugins/wrapped/2026';
+
+      webView().postToChannel(DownloadService.pageChannel, '{"url":"blob:x"}');
+      await pumpEventQueue();
+
+      expect(downloads.received, ['{"url":"blob:x"}']);
+    });
+
+    test('an outside page in a frame cannot', () async {
+      webView().currentPageUrl = 'https://ads.example.com/frame';
+
+      webView().postToChannel(DownloadService.pageChannel, '{"url":"blob:x"}');
+      await pumpEventQueue();
+
+      expect(downloads.received, isEmpty);
     });
   });
 
@@ -352,6 +397,29 @@ class _RecordingShareService extends ShareService {
   @override
   Future<bool> shareFile(String message) async {
     messages.add(message);
+    return true;
+  }
+}
+
+class _RecordingDownloadService extends DownloadService {
+  Object? attachedTo;
+  bool delegateWasSet = false;
+  Future<void> Function(String javaScript)? runJavaScript;
+  final List<String> received = [];
+
+  @override
+  Future<void> attach(
+    Object platform, {
+    required Future<void> Function(String javaScript) runJavaScript,
+  }) async {
+    attachedTo = platform;
+    delegateWasSet = (platform as FakeWebViewController).delegate != null;
+    this.runJavaScript = runJavaScript;
+  }
+
+  @override
+  Future<bool> receive(String message) async {
+    received.add(message);
     return true;
   }
 }
