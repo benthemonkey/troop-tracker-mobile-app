@@ -74,7 +74,8 @@ there is no state to inject; instances with constructor parameters where tests n
 | `notification_api_service.dart` | The tracker's inbox API, including "did you make it?" troops and answers, authenticated by the device's FCM token |
 | `webview_service.dart` | Decides whether a URL stays in the WebView |
 | `url_launcher_service.dart` | Opens a URL in the system browser |
-| `permission_service.dart` | Camera and photo permissions for uploads |
+| `permission_service.dart` | Camera and photo permissions for uploads, and location for Near me |
+| `geolocation_service.dart` | Answers a tracker page's location request in the Android WebView (iOS's WKWebView asks itself) |
 
 ### Controllers (`lib/controllers/`)
 

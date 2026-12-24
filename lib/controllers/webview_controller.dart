@@ -6,6 +6,7 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../config/app_config.dart';
 import '../services/file_chooser_service.dart';
+import '../services/geolocation_service.dart';
 import '../services/push_notification_service.dart';
 import '../services/share_service.dart';
 import '../services/url_launcher_service.dart';
@@ -16,11 +17,16 @@ import '../services/webview_service.dart';
 /// Ownership: Created and disposed by MainShellView. Passed as a
 /// constructor parameter to TrackerView and SettingsView.
 class WebviewController extends ChangeNotifier {
-  WebviewController({FileChooserService? fileChooser, ShareService? shareService})
-      : _fileChooser = fileChooser ?? FileChooserService(),
+  WebviewController({
+    FileChooserService? fileChooser,
+    GeolocationService? geolocation,
+    ShareService? shareService,
+  })  : _fileChooser = fileChooser ?? FileChooserService(),
+        _geolocation = geolocation ?? GeolocationService(),
         _shareService = shareService ?? ShareService();
 
   final FileChooserService _fileChooser;
+  final GeolocationService _geolocation;
   final ShareService _shareService;
   late final WebViewController _webViewController;
 
@@ -74,7 +80,7 @@ class WebviewController extends ChangeNotifier {
       ..loadRequest(
         Uri.parse(launchPath == null ? AppConfig.trackerUrl : AppConfig.urlFor(launchPath)),
       );
-    _answerFileInputs(_webViewController.platform);
+    _answerAndroidPrompts(_webViewController.platform);
 
     // Only once the WebView exists: a handler set earlier would replay a
     // pending link into load() before there was anything to load it into.
@@ -91,10 +97,14 @@ class WebviewController extends ChangeNotifier {
     }());
   }
 
-  /// Android's WebView ignores a tap on `<input type="file">` unless the app picks the files.
-  void _answerFileInputs(Object platform) {
+  /// Android's WebView ignores a tap on `<input type="file">` unless the app picks the files, and
+  /// refuses a page's location request unless the app answers it.
+  void _answerAndroidPrompts(Object platform) {
     if (platform is! AndroidWebViewController) return;
     unawaited(platform.setOnShowFileSelector(_fileChooser.select));
+    unawaited(
+      platform.setGeolocationPermissionsPromptCallbacks(onShowPrompt: _geolocation.onShowPrompt),
+    );
   }
 
   void _onPageStarted(String url) {

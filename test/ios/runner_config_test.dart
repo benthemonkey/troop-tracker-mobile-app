@@ -27,4 +27,9 @@ void main() {
     expect(
         appDelegate, contains('FLTFirebaseMessagingPlugin.configureNotificationCenterDelegate()'));
   });
+
+  test('Info.plist says why the app asks for the location, so a page can ask for it', () {
+    expect(infoPlist, contains('<key>NSLocationWhenInUseUsageDescription</key>'));
+    expect(infoPlist, isNot(contains('NSLocationAlwaysAndWhenInUseUsageDescription')));
+  });
 }
