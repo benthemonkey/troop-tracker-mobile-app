@@ -5,6 +5,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../config/app_config.dart';
+import '../services/download_service.dart';
 import '../services/file_chooser_service.dart';
 import '../services/geolocation_service.dart';
 import '../services/push_notification_service.dart';
@@ -21,10 +22,13 @@ class WebviewController extends ChangeNotifier {
     FileChooserService? fileChooser,
     GeolocationService? geolocation,
     ShareService? shareService,
+    DownloadService? downloads,
   })  : _fileChooser = fileChooser ?? FileChooserService(),
         _geolocation = geolocation ?? GeolocationService(),
-        _shareService = shareService ?? ShareService();
+        _shareService = shareService ?? ShareService(),
+        _downloads = downloads ?? DownloadService();
 
+  final DownloadService _downloads;
   final FileChooserService _fileChooser;
   final GeolocationService _geolocation;
   final ShareService _shareService;
@@ -65,22 +69,35 @@ class WebviewController extends ChangeNotifier {
       ..setUserAgent(_buildUserAgent())
       ..addJavaScriptChannel(ShareService.channel, onMessageReceived: _onShareMessage)
       ..addJavaScriptChannel(ShareService.videoChannel, onMessageReceived: _onShareMessage)
+      ..addJavaScriptChannel(DownloadService.pageChannel, onMessageReceived: _onDownloadMessage)
       ..setOnConsoleMessage(
         (message) => debugPrint('[WebView] ${message.level.name}: ${message.message}'),
-      )
-      ..setNavigationDelegate(
-        NavigationDelegate(
-          onPageStarted: _onPageStarted,
-          onPageFinished: _onPageFinished,
-          onProgress: _onProgress,
-          onWebResourceError: _onWebResourceError,
-          onNavigationRequest: _onNavigationRequest,
-        ),
-      )
-      ..loadRequest(
-        Uri.parse(launchPath == null ? AppConfig.trackerUrl : AppConfig.urlFor(launchPath)),
       );
+    final navigation = _webViewController.setNavigationDelegate(
+      NavigationDelegate(
+        onPageStarted: _onPageStarted,
+        onPageFinished: _onPageFinished,
+        onProgress: _onProgress,
+        onWebResourceError: _onWebResourceError,
+        onNavigationRequest: _onNavigationRequest,
+      ),
+    );
+    unawaited(
+      _webViewController.loadRequest(
+        Uri.parse(launchPath == null ? AppConfig.trackerUrl : AppConfig.urlFor(launchPath)),
+      ),
+    );
     _answerAndroidPrompts(_webViewController.platform);
+    // Setting the navigation delegate puts webview_flutter's download listener on the WebView,
+    // so the app's goes on after it.
+    unawaited(
+      navigation.then(
+        (_) => _downloads.attach(
+          _webViewController.platform,
+          runJavaScript: _webViewController.runJavaScript,
+        ),
+      ),
+    );
 
     // Only once the WebView exists: a handler set earlier would replay a
     // pending link into load() before there was anything to load it into.
@@ -94,6 +111,16 @@ class WebviewController extends ChangeNotifier {
       final url = await _webViewController.currentUrl();
       if (url == null || !WebViewService.isInternalUrl(url)) return;
       await _shareService.shareFile(message.message);
+    }());
+  }
+
+  /// The app's read script posts the file of a page's `blob:` download (Wrapped's Download). Only
+  /// the tracker's own pages may.
+  void _onDownloadMessage(JavaScriptMessage message) {
+    unawaited(() async {
+      final url = await _webViewController.currentUrl();
+      if (url == null || !WebViewService.isInternalUrl(url)) return;
+      await _downloads.receive(message.message);
     }());
   }
 
